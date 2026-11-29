@@ -1298,12 +1298,16 @@ function guardarTel(id,alGuardar){
   if(!telWA(t))return alert('Número inválido. Debe tener al menos 10 dígitos.');
   p.tel=t;
 
-  // Otras cuentas activas sin telefono que parezcan del mismo cliente.
-  // Basta con que este entre las coincidencias: con nombres repetidos la
-  // mejor puede ser la otra cuenta, no esta. El usuario confirma la lista.
+  // Otras cuentas del mismo cliente que sigan debiendo y no tengan numero.
+  // Se compara solo el primer nombre: usar el nombre completo mezclaba
+  // cuentas distintas por palabras sueltas (un "julio31" en el nombre de
+  // otra persona, por ejemplo). Exige casi identidad, asi Patricia no
+  // arrastra a Patricio. Aun asi el usuario confirma la lista.
+  function primerNombre(s){return norm(s).split(' ')[0]||'';}
+  var pn=primerNombre(p.nom);
   var otras=P.filter(function(x){
-    if(x.id===p.id||x.est==='renovado'||telWA(x.tel))return false;
-    return rankClientes(x.nom).some(function(c){return c.p.id===p.id;});
+    if(x.id===p.id||x.est==='renovado'||telWA(x.tel)||saldo(x)<=0)return false;
+    return pn.length>2&&simil(pn,primerNombre(x.nom))>=0.9;
   });
   if(otras.length){
     var lista=otras.map(function(x){return '· '+x.nom;}).join('\n');
