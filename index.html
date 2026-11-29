@@ -112,6 +112,19 @@ tr.rw{cursor:pointer;}.rw:hover{background:#EFF6FF;}tr.rw.sel{background:#EFF6FF
 .wa-btn{background:#25D366;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:800;cursor:pointer;padding:12px 16px;font-family:Arial,sans-serif;white-space:nowrap;}
 .wa-btn2{background:#fff;color:#25D366;border:2px solid #25D366;border-radius:10px;font-size:15px;font-weight:800;cursor:pointer;padding:11px 12px;font-family:Arial,sans-serif;white-space:nowrap;}
 .wa-x{background:#F8FAFC;color:#64748B;border:1.5px solid #E2E8F0;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;padding:11px 12px;font-family:Arial,sans-serif;}
+/* Clientes en mora */
+.mor-tot{background:#FEF2F2;border:2px solid #EF4444;border-radius:12px;padding:13px;display:flex;align-items:center;justify-content:space-between;}
+.mor-tot .l{font-size:11px;color:#B91C1C;font-weight:700;text-transform:uppercase;}
+.mor-tot .v{font-size:25px;font-weight:800;color:#B91C1C;}
+.mor-tot .n{font-size:11px;color:#92400E;margin-top:3px;}
+.mor-f{background:#fff;border:1px solid #E2E8F0;border-left:5px solid #EF4444;border-radius:12px;padding:12px 14px;margin-bottom:10px;}
+.mor-f.av{border-left-color:#10B981;background:#F8FDFB;}
+.mor-nom{font-size:17px;font-weight:800;color:#1E3A8A;}
+.mor-d{font-size:13px;font-weight:700;margin-top:2px;}
+.mor-s{font-size:12px;color:#64748B;margin-top:4px;line-height:1.5;}
+.mor-b{display:flex;gap:7px;margin-top:10px;}
+.mor-wa{flex:1;background:#25D366;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;padding:12px;font-family:Arial,sans-serif;}
+.mor-cp{background:#F8FAFC;border:1.5px solid #E2E8F0;border-radius:10px;font-size:16px;cursor:pointer;padding:12px 14px;}
 .saldo-box{background:#FFFBEB;border:2px solid #F59E0B;border-radius:14px;padding:14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;}
 .saldo-box .l{font-size:11px;color:#B45309;font-weight:700;text-transform:uppercase;}
 .saldo-box .v{font-size:26px;font-weight:800;color:#B45309;}
@@ -268,6 +281,7 @@ tr.rw{cursor:pointer;}.rw:hover{background:#EFF6FF;}tr.rw.sel{background:#EFF6FF
   <button class="tab" data-t="pag">Pagos</button>
   <button class="tab" data-t="his">Historial</button>
   <button class="tab" data-t="gas">Gastos</button>
+  <button class="tab" data-t="mor">Morosos</button>
   <button class="tab" data-t="rep">Reporte</button>
   <button class="tab" id="tab-cfg" data-t="cfg">Config</button>
 </div>
@@ -464,6 +478,22 @@ tr.rw{cursor:pointer;}.rw:hover{background:#EFF6FF;}tr.rw.sel{background:#EFF6FF
     <div class="tw"><table><thead><tr><th>Descripcion</th><th>Monto</th><th>Cat.</th><th>Forma</th><th>Nota</th><th>Fecha</th><th></th></tr></thead><tbody id="TB-gas"></tbody></table></div>
     <div class="tot g" id="TOT-G"><span id="TOT-G-L">Total:</span><strong id="TOT-G-V"></strong></div>
   </div>
+</div>
+<div class="sec" id="S-mor">
+  <div style="height:12px"></div>
+  <div class="card">
+    <div class="ct">Clientes en mora</div>
+    <div class="fg" style="margin-bottom:10px"><label>Se considera moroso a partir de</label>
+      <select id="mor-dias" onchange="rMor()">
+        <option value="3">3 días sin abonar</option>
+        <option value="7" selected>7 días sin abonar</option>
+        <option value="15">15 días sin abonar</option>
+        <option value="30">30 días sin abonar</option>
+      </select>
+    </div>
+    <div id="MOR-RES"></div>
+  </div>
+  <div id="MOR-LISTA"></div>
 </div>
 <div class="sec" id="S-rep">
   <div class="card"><div class="ct">Reporte</div>
@@ -952,7 +982,7 @@ ge('B-LOGOUT').onclick=function(){
   ge('login-pass').value='';ge('login-err').style.display='none';
   var rec=ge('login-recordar');if(rec)rec.checked=false;
 };
-ge('TC').onclick=function(e){var t=e.target.closest('.tab');if(!t)return;var n=t.getAttribute('data-t');document.querySelectorAll('.tab').forEach(function(x){x.classList.remove('active');});document.querySelectorAll('.sec').forEach(function(x){x.classList.remove('active');});t.classList.add('active');ge('S-'+n).classList.add('active');if(n==='res')rRes();if(n==='rep'){ge('rep-fec').value=hoy();rRep(false);}if(n==='his'){uHC();rHis();}if(n==='cfg'){if(!isAdmin()){ge('cfg-noperm').style.display='block';ge('cfg-form').style.display='none';}else{ge('cfg-noperm').style.display='none';ge('cfg-form').style.display='block';}}};
+ge('TC').onclick=function(e){var t=e.target.closest('.tab');if(!t)return;var n=t.getAttribute('data-t');document.querySelectorAll('.tab').forEach(function(x){x.classList.remove('active');});document.querySelectorAll('.sec').forEach(function(x){x.classList.remove('active');});t.classList.add('active');ge('S-'+n).classList.add('active');if(n==='res')rRes();if(n==='mor')rMor();if(n==='rep'){ge('rep-fec').value=hoy();rRep(false);}if(n==='his'){uHC();rHis();}if(n==='cfg'){if(!isAdmin()){ge('cfg-noperm').style.display='block';ge('cfg-form').style.display='none';}else{ge('cfg-noperm').style.display='none';ge('cfg-form').style.display='block';}}};
 ge('x-CI').oninput=function(){if(!isAdmin())return;CI=parseFloat(this.value)||0;rRes();save();};
 ge('p-fec').value=hoy();ge('pg-fec').value=hoy();ge('gas-fec').value=hoy();ge('rep-fec').value=hoy();
 ge('B-CADMIN').onclick=function(){
@@ -1231,7 +1261,72 @@ if(ge('TB-ing'))ge('TB-ing').onclick=function(e){
   I=I.filter(function(x){return x.id!==id;});
   save(true);rIng();rRes();
 };
-function rAll(){rRes();rPre();rPag();rGas();rIng();uDS();uHC();rRep(false);}
+// ── CLIENTES EN MORA ──
+function diasSinAbonar(p){
+  var sus=PG.filter(function(x){return x.did===p.id&&x.est==='pagado';});
+  if(!sus.length)return null;                       // nunca ha abonado
+  var ult=sus.map(function(x){return x.fec;}).sort().pop();
+  return Math.floor((new Date(hoy())-new Date(ult))/(1000*60*60*24));
+}
+function mensajeMora(p){
+  var s=saldo(p),d=diasSinAbonar(p);
+  var t='Hola '+p.nom+', le recordamos que tiene un saldo pendiente de '+fmt(s)+'.\n\n';
+  if(p.cuo>0)t+='Cuotas pagadas: '+fmtCuo(cuotasPagadas(p))+'/'+p.cuo+'\n';
+  t+=d===null?'Aun no registra abonos.\n':('Ultimo abono: hace '+d+' dias.\n');
+  t+='\nAgradecemos ponerse al dia. Gracias.';
+  return t;
+}
+function waMora(id){
+  var p=P.find(function(x){return x.id===id;});
+  if(!p)return;
+  var num=telWA(p.tel);
+  if(!num)return pedirTelMora(id);
+  window.open('https://wa.me/'+num+'?text='+encodeURIComponent(mensajeMora(p)),'_blank');
+  _morAvisados[id]=1;rMor();
+}
+function pedirTelMora(id){
+  var p=P.find(function(x){return x.id===id;});
+  if(!p)return;
+  var t=prompt('Número de WhatsApp de '+p.nom+'\n\nSolo el celular, 10 dígitos:',p.tel||'');
+  if(t===null)return;
+  t=t.trim();
+  if(!telWA(t))return alert('Número inválido. Debe tener al menos 10 dígitos.');
+  p.tel=t;save();rPre();waMora(id);
+}
+var _morAvisados={};
+function rMor(){
+  var lim=parseInt(vl('mor-dias'))||7;
+  var act=P.filter(function(p){return p.est!=='renovado'&&saldo(p)>0;});
+  var mor=act.map(function(p){return {p:p,d:diasSinAbonar(p)};})
+             .filter(function(x){return x.d===null||x.d>=lim;})
+             .sort(function(a,b){return (b.d===null?99999:b.d)-(a.d===null?99999:a.d);});
+  var deben=mor.reduce(function(s,x){return s+saldo(x.p);},0);
+  var sinTel=mor.filter(function(x){return !telWA(x.p.tel);}).length;
+  ge('MOR-RES').innerHTML='<div class="mor-tot"><div><div class="l">'+mor.length+' de '+act.length+' clientes en mora</div>'+
+    '<div class="v">'+fmt(deben)+'</div>'+
+    (sinTel?'<div class="n">⚠️ '+sinTel+' sin teléfono: toque 📵 para agregarlo</div>':'<div class="n">Todos tienen teléfono</div>')+
+    '</div><div style="font-size:28px;opacity:.25">⏰</div></div>';
+  var ct=ge('MOR-LISTA');
+  if(!mor.length){ct.innerHTML='<div class="card"><div class="em">Ningún cliente pasa de '+lim+' días sin abonar</div></div>';return;}
+  ct.innerHTML=mor.map(function(x){
+    var p=x.p,s=saldo(p),tiene=telWA(p.tel),av=_morAvisados[p.id];
+    var txt=x.d===null?'Nunca ha abonado':('Hace <b>'+x.d+'</b> días sin abonar');
+    var col=x.d===null||x.d>30?'#EF4444':(x.d>15?'#F59E0B':'#64748B');
+    return '<div class="mor-f'+(av?' av':'')+'">'+
+      '<div class="mor-nom">'+p.nom+'</div>'+
+      '<div class="mor-d" style="color:'+col+'">'+txt+'</div>'+
+      '<div class="mor-s">Saldo: <b style="color:#EF4444">'+fmt(s)+'</b>'+
+        (p.cuo>0?' · <b style="color:#8B5CF6">'+fmtCuo(cuotasPagadas(p))+'/'+p.cuo+'</b> cuotas':'')+
+        (p.tel?' · '+p.tel:'')+(p.dir?' · '+p.dir:'')+'</div>'+
+      (av?'<div class="em-env">✓ Mensaje abierto</div>':'')+
+      '<div class="mor-b">'+
+        '<button class="mor-wa" onclick="waMora('+p.id+')">'+(tiene?'💬 Enviar recordatorio':'📵 Agregar nº y enviar')+'</button>'+
+        '<button class="mor-cp" onclick="compartirComprobante('+p.id+',0)">🧾</button>'+
+      '</div>'+
+    '</div>';
+  }).join('');
+}
+function rAll(){rRes();rPre();rPag();rGas();rIng();uDS();uHC();rRep(false);rMor();}
 function _actualizarTotalEfectivo(caja){
   // Solo publica el efectivo. NO vuelve a mandar los datos: antes lo hacia
   // sin verificar la carga y era lo que borraba el servidor.
