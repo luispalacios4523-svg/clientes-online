@@ -1298,11 +1298,12 @@ function guardarTel(id,alGuardar){
   if(!telWA(t))return alert('Número inválido. Debe tener al menos 10 dígitos.');
   p.tel=t;
 
-  // Otras cuentas activas sin telefono que parezcan del mismo cliente
+  // Otras cuentas activas sin telefono que parezcan del mismo cliente.
+  // Basta con que este entre las coincidencias: con nombres repetidos la
+  // mejor puede ser la otra cuenta, no esta. El usuario confirma la lista.
   var otras=P.filter(function(x){
     if(x.id===p.id||x.est==='renovado'||telWA(x.tel))return false;
-    var r=rankClientes(x.nom);
-    return r.length&&r[0].p.id===p.id;
+    return rankClientes(x.nom).some(function(c){return c.p.id===p.id;});
   });
   if(otras.length){
     var lista=otras.map(function(x){return '· '+x.nom;}).join('\n');
