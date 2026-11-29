@@ -475,6 +475,18 @@ tr.rw{cursor:pointer;}.rw:hover{background:#EFF6FF;}tr.rw.sel{background:#EFF6FF
       <div><div class="l">Saldo total por cobrar</div><div class="v" id="REP-SALDO">$0</div><div class="n" id="REP-SALDO-N"></div></div>
       <div style="font-size:28px;opacity:.25">📌</div>
     </div>
+    <div class="pnl ed" id="PNL-REPG"><div class="pt">Editando pago</div>
+      <div class="fr">
+        <div class="fg s2"><label>Cliente</label><input type="text" id="repg-nom" disabled style="opacity:.6;background:#F1F5F9"></div>
+        <div class="fg"><label>Monto ($)</label><input type="number" id="repg-mon"></div>
+        <div class="fg"><label>Fecha</label><input type="date" id="repg-fec"></div>
+        <div class="fg"><label>Estado</label><select id="repg-est"><option value="pagado">Pagado</option><option value="pendiente">Pendiente</option><option value="vencido">Vencido</option></select></div>
+        <div class="fg"><label>Forma de pago</label><select id="repg-fp"><option value="efectivo">Efectivo</option><option value="nequi">Nequi</option><option value="transferencia">Transferencia</option></select></div>
+        <div class="fg s2"><label>Nota</label><input type="text" id="repg-not"></div>
+      </div>
+      <div class="pa"><button class="bs" id="B-GREP">Guardar</button><button class="bg" id="B-CREP">Cancelar</button><button class="bdel" id="B-DREP">Eliminar pago</button></div>
+    </div>
+    <p class="hint" id="hint-rep">Toca una fila para editar el pago (solo admin)</p>
     <div class="tw"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Monto</th><th title="Cuotas pagadas">CP</th><th>Saldo</th><th>Forma</th><th>Estado</th></tr></thead><tbody id="TB-rep"></tbody></table></div>
     <div class="tot c" id="TOT-REP"><span id="TOT-REP-L">Efectivo del dia:</span><strong id="TOT-REP-V"></strong></div>
   </div>
@@ -907,7 +919,7 @@ function entrarApp(rol){
   ge('x-CI').disabled=!isAdmin();
   ge('hint-pre').style.display=isAdmin()?'block':'none';
   ge('hint-pag').style.display=isAdmin()?'block':'none';
-  ge('hint-gas').style.display=isAdmin()?'block':'none';
+  ge('hint-gas').style.display=isAdmin()?'block':'none';ge('hint-rep').style.display=isAdmin()?'block':'none';
   load();
 }
 ge('B-LOGIN').onclick=function(){
@@ -1015,6 +1027,47 @@ ge('B-SG').onclick=function(){ge('PNL-SG').classList.toggle('on');};
 ge('B-AGS').onclick=function(){var d=ge('sg-des').value.trim().toLowerCase(),f=vl('sg-fec'),c=vl('sg-cat'),fp=vl('sg-fp');FP.g=function(x){if(d&&!x.des.toLowerCase().includes(d))return false;if(f&&x.fec!==f)return false;if(c&&x.cat!==c)return false;if(fp&&(x.fp||'efectivo')!==fp)return false;return true;};ge('PNL-SG').classList.remove('on');ge('B-SG').classList.add('on');ge('B-LG').style.display='inline-block';rGas();};
 ge('B-CGS').onclick=function(){ge('PNL-SG').classList.remove('on');};
 ge('B-LG').onclick=function(){FP.g=null;ge('B-SG').classList.remove('on');ge('B-LG').style.display='none';ge('RES-G').style.display='none';rGas();};
+// ── EDITAR UN PAGO DESDE EL REPORTE ──
+// Mismo panel que en Pagos, pero dentro de Reporte para no cambiar de pestana
+var EREPID=null,_repTodos=false;
+function repCerrarEd(){EREPID=null;ge('PNL-REPG').classList.remove('on');rRep(_repTodos);}
+ge('TB-rep').onclick=function(e){
+  var tr=e.target.closest('tr[data-id]');
+  if(!tr)return;
+  if(!isAdmin())return;
+  var id=+tr.dataset.id,pg=PG.find(function(x){return x.id===id;});
+  if(!pg)return;
+  EREPID=id;
+  ge('repg-nom').value=pg.nom;
+  ge('repg-mon').value=pg.mon;
+  ge('repg-fec').value=pg.fec;
+  ge('repg-est').value=pg.est;
+  ge('repg-fp').value=pg.fp||'efectivo';
+  ge('repg-not').value=pg.not||'';
+  ge('PNL-REPG').classList.add('on');
+  ge('PNL-REPG').scrollIntoView({behavior:'smooth',block:'nearest'});
+  rRep(_repTodos);
+};
+ge('B-GREP').onclick=function(){
+  if(!isAdmin())return;
+  var pg=PG.find(function(x){return x.id===EREPID;});
+  if(!pg)return;
+  var m=parseFloat(vl('repg-mon')),f=vl('repg-fec');
+  if(!m||!f)return alert('Completa monto y fecha.');
+  pg.mon=m;pg.fec=f;pg.est=vl('repg-est');pg.fp=vl('repg-fp');pg.not=vl('repg-not').trim();
+  EREPID=null;ge('PNL-REPG').classList.remove('on');
+  save();rRep(_repTodos);rPag();rRes();rPre();
+};
+ge('B-CREP').onclick=repCerrarEd;
+ge('B-DREP').onclick=function(){
+  if(!isAdmin())return;
+  var pg=PG.find(function(x){return x.id===EREPID;});
+  if(!pg)return;
+  if(!confirm('¿Eliminar este pago?\n\n'+pg.nom+' · '+fmt(pg.mon)+' · '+pg.fec))return;
+  PG=PG.filter(function(x){return x.id!==EREPID;});
+  EREPID=null;ge('PNL-REPG').classList.remove('on');
+  save(true);rRep(_repTodos);rPag();rRes();rPre();
+};
 ge('B-HOY').onclick=function(){ge('rep-fec').value=hoy();rRep(false);};
 ge('rep-fec').oninput=function(){rRep(false);};
 ge('B-TODOS').onclick=function(){rRep(true);};
@@ -1090,6 +1143,7 @@ function rGas(){var lst=FP.g?G.filter(FP.g):G;var r=ge('RES-G'),td=ge('TOT-G');i
 function uHC(){var s=ge('his-cli'),vv=s.value;s.innerHTML='<option value="">Seleccionar...</option>'+P.map(function(p){return '<option value="'+p.id+'">'+p.nom+(p.est==='renovado'?' (Renovado)':'')+'</option>';}).join('');if(vv)s.value=vv;}
 function rHis(){var did=parseInt(vl('his-cli'));var rd=ge('HIS-RES'),ed=ge('HIS-EMP');if(!did){rd.style.display='none';ed.style.display='block';return;}var pr=P.find(function(x){return x.id===did;});if(!pr)return;var pp=PG.filter(function(x){return x.did===did;}).sort(function(a,b){return a.fec.localeCompare(b.fec);});var tp=pp.filter(function(x){return x.est==='pagado';}).reduce(function(s,x){return s+x.mon;},0);var it=pr.mon*(pr.int/100),sd=Math.max(0,pr.mon+it-tp);ge('HIS-H').innerHTML='<div class="ci"><div class="l">Nombre</div><div class="v">'+pr.nom+'</div></div><div class="ci"><div class="l">Cedula</div><div class="v">'+(pr.ced||'-')+'</div></div><div class="ci"><div class="l">Telefono</div><div class="v">'+(pr.tel||'-')+'</div></div><div class="ci"><div class="l">Valor</div><div class="v" style="color:#3B82F6">'+fmt(pr.mon)+'</div></div><div class="ci"><div class="l">Interes '+pr.int+'%</div><div class="v" style="color:#8B5CF6">'+fmt(it)+'</div></div><div class="ci"><div class="l">Total a pagar</div><div class="v" style="color:#F59E0B">'+fmt(pr.mon+it)+'</div></div><div class="ci"><div class="l">Total pagado</div><div class="v" style="color:#10B981">'+fmt(tp)+'</div></div><div class="ci"><div class="l">Saldo pendiente</div><div class="v" style="color:#EF4444">'+fmt(sd)+'</div></div>';var tb=ge('TB-his');if(!pp.length){tb.innerHTML='<tr><td colspan="6" class="em">Sin pagos para este cliente</td></tr>';}else{var ac=0;tb.innerHTML=pp.map(function(x){if(x.est==='pagado')ac+=x.mon;var sf=Math.max(0,pr.mon+it-ac),fp=x.fp||'efectivo';return '<tr><td>'+x.fec+'</td><td style="color:#10B981;font-weight:700">'+fmt(x.mon)+'</td><td><span class="bdg '+fp+'">'+(fp==='efectivo'?'Efe':'Neq')+'</span></td><td style="color:#EF4444;font-weight:700">'+fmt(sf)+'</td><td><span class="bdg '+x.est+'">'+x.est.charAt(0).toUpperCase()+x.est.slice(1)+'</span></td><td style="color:#64748B">'+(x.not||'-')+'</td></tr>';}).join('');}rd.style.display='block';ed.style.display='none';}
 function rRep(todos){
+  _repTodos=!!todos;   // se recuerda para volver a pintar igual tras editar
   var f=ge('rep-fec').value;
   var lst=todos?PG:(f?PG.filter(function(x){return x.fec===f;}):PG);
   var tb=ge('TB-rep'),td=ge('TOT-REP');
@@ -1111,7 +1165,7 @@ function rRep(todos){
     var cli=P.find(function(p){return p.id===x.did;});
     var s=cli?saldo(cli):null;
     var cp=cli?cuotasPagadas(cli):null;
-    return '<tr><td>'+x.fec+'</td>'+
+    return '<tr class="rw'+(EREPID===x.id?' sel':'')+'" data-id="'+x.id+'"><td>'+x.fec+'</td>'+
       '<td style="font-weight:700">'+x.nom+'</td>'+
       '<td style="color:#10B981;font-weight:700">'+fmt(x.mon)+'</td>'+
       '<td style="font-weight:700;color:#8B5CF6;white-space:nowrap">'+(cp===null?'-':fmtCuo(cp)+'/'+cli.cuo)+'</td>'+
