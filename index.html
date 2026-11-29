@@ -612,27 +612,36 @@ function showSave(){var e=ge('sv');if(e){e.classList.remove('pend');e.classList.
 var _datosListos=false,_cargaOk=false,_intentos=0;
 // forzar = true solo cuando el usuario borro algo a proposito.
 // Sin eso el servidor rechaza cualquier envio con menos registros.
+// Devuelve una promesa: quien necesite estar seguro de que el servidor
+// recibio el dato antes de salir de la app puede esperarla.
 function save(forzar){
-  if(!_datosListos||!_cargaOk){avisoSinCarga();return;}
+  if(!_datosListos||!_cargaOk){avisoSinCarga();return _rechazo(new Error('sin_carga'));}
   try{
     var cuerpo={data:{P:P,PG:PG,G:G,I:I,CI:CI}};
     if(forzar)cuerpo.forzar=true;
-    api('/api/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpo)})
+    var pr=api('/api/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpo)})
       .then(function(r){
         // El punto verde solo se enciende cuando el servidor confirma
-        if(r.ok){bannerEstado('',null);showSave();return;}
+        if(r.ok){bannerEstado('',null);showSave();return true;}
         return r.json().then(function(j){
           if(j&&j.motivo==='menos_registros'){
             bannerEstado('⚠️ El servidor rechazó el guardado porque llegaron menos registros de los que tiene ('+j.detalle+'). Sus datos en el servidor están intactos. Recargue la página y vuelva a registrar el último dato.',null);
           }else{
             bannerEstado('⚠️ No se pudo guardar en el servidor. Recargue la página y vuelva a registrar el último dato.',null);
           }
+          throw new Error('rechazado');
         });
       })
-      .catch(function(){bannerEstado('⚠️ Se perdió la conexión. El último dato NO se guardó. Recargue cuando tenga señal y regístrelo de nuevo.',null);});
+      .catch(function(e){
+        if(e&&e.message!=='rechazado')bannerEstado('⚠️ Se perdió la conexión. El último dato NO se guardó. Recargue cuando tenga señal y regístrelo de nuevo.',null);
+        throw e;
+      });
     guardando();
-  }catch(e){}
+    pr.catch(function(){});   // los llamados que no esperan no deben soltar error
+    return pr;
+  }catch(e){return _rechazo(e);}
 }
+function _rechazo(e){var p=Promise.reject(e);p.catch(function(){});return p;}
 function avisoSinCarga(){
   var b=ge('BANNER-ERR');
   if(b){b.style.display='block';b.textContent='⚠️ No hay conexión con el servidor. NO registre pagos: no se están guardando. Recargue la página.';}
@@ -906,16 +915,7 @@ function avisoWA(id,monto){
 }
 // Pide el numero, lo guarda en el cliente y enseguida abre WhatsApp
 function pedirTel(id,monto){
-  var p=P.find(function(x){return x.id===id;});
-  if(!p)return;
-  var t=prompt('Número de WhatsApp de '+p.nom+'\n\nSolo el celular, 10 dígitos:',p.tel||'');
-  if(t===null)return;
-  t=t.trim();
-  if(!telWA(t))return alert('Número inválido. Debe tener al menos 10 dígitos.');
-  p.tel=t;
-  save();
-  rPre();
-  abrirWA(id,monto);
+  guardarTel(id,function(){abrirWA(id,monto);});
 }
 function fmtCuo(n){
   if(n===null)return '-';
@@ -1285,13 +1285,39 @@ function waMora(id){
   _morAvisados[id]=1;rMor();
 }
 function pedirTelMora(id){
+  guardarTel(id,function(){waMora(id);});
+}
+// Pide el numero, lo copia a las otras cuentas del mismo cliente, y
+// ESPERA la confirmacion del servidor antes de salir hacia WhatsApp.
+function guardarTel(id,alGuardar){
   var p=P.find(function(x){return x.id===id;});
   if(!p)return;
   var t=prompt('Número de WhatsApp de '+p.nom+'\n\nSolo el celular, 10 dígitos:',p.tel||'');
   if(t===null)return;
   t=t.trim();
   if(!telWA(t))return alert('Número inválido. Debe tener al menos 10 dígitos.');
-  p.tel=t;save();rPre();waMora(id);
+  p.tel=t;
+
+  // Otras cuentas activas sin telefono que parezcan del mismo cliente
+  var otras=P.filter(function(x){
+    if(x.id===p.id||x.est==='renovado'||telWA(x.tel))return false;
+    var r=rankClientes(x.nom);
+    return r.length&&r[0].p.id===p.id;
+  });
+  if(otras.length){
+    var lista=otras.map(function(x){return '· '+x.nom;}).join('\n');
+    if(confirm('¿Usar el mismo número para estas cuentas?\n\n'+lista)){
+      otras.forEach(function(x){x.tel=t;});
+    }
+  }
+
+  save().then(function(){
+    rPre();rMor();
+    if(alGuardar)alGuardar();
+  }).catch(function(){
+    alert('No se pudo guardar el número: el servidor no respondió.\n\nRevise la señal e inténtelo otra vez.');
+    rPre();rMor();
+  });
 }
 var _morAvisados={};
 function rMor(){
