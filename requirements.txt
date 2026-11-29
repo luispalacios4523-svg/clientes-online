@@ -1,3 +1,7 @@
 flask==3.0.3
 gunicorn==22.0.0
 pg8000==1.31.2
+# scramp 1.5.0 elimino make_channel_binding(), que pg8000 1.31.2 necesita.
+# pg8000 la pide como scramp>=1.4.5 sin tope, asi que hay que fijarla aqui
+# o una reconstruccion vuelve a traer la 1.5.0 y tumba la conexion a Neon.
+scramp==1.4.18
