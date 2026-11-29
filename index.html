@@ -119,6 +119,10 @@ tr.rw{cursor:pointer;}.rw:hover{background:#EFF6FF;}tr.rw.sel{background:#EFF6FF
 .mor-tot .n{font-size:11px;color:#92400E;margin-top:3px;}
 .mor-f{background:#fff;border:1px solid #E2E8F0;border-left:5px solid #EF4444;border-radius:12px;padding:12px 14px;margin-bottom:10px;}
 .mor-f.av{border-left-color:#10B981;background:#F8FDFB;}
+.mor-f.ok{border-left-color:#10B981;}
+.mor-tot.todos{background:#EFF6FF;border-color:#3B82F6;}
+.mor-tot.todos .l,.mor-tot.todos .v{color:#1D4ED8;}
+.mor-tot.todos .n{color:#92400E;}
 .mor-nom{font-size:17px;font-weight:800;color:#1E3A8A;}
 .mor-d{font-size:13px;font-weight:700;margin-top:2px;}
 .mor-s{font-size:12px;color:#64748B;margin-top:4px;line-height:1.5;}
@@ -491,6 +495,7 @@ tr.rw{cursor:pointer;}.rw:hover{background:#EFF6FF;}tr.rw.sel{background:#EFF6FF
         <option value="30">30 días sin abonar</option>
       </select>
     </div>
+    <button class="bsr" id="B-MORTODOS" onclick="toggleMorTodos()" style="width:100%;margin-bottom:10px">Ver todos los que deben</button>
     <div id="MOR-RES"></div>
   </div>
   <div id="MOR-LISTA"></div>
@@ -1324,26 +1329,40 @@ function guardarTel(id,alGuardar){
     rPre();rMor();
   });
 }
-var _morAvisados={};
+var _morAvisados={},_morTodos=false;
+function toggleMorTodos(){
+  _morTodos=!_morTodos;
+  var b=ge('B-MORTODOS');
+  if(b){
+    b.textContent=_morTodos?'Ver solo los morosos':'Ver todos los que deben';
+    if(_morTodos)b.classList.add('on');else b.classList.remove('on');
+  }
+  ge('mor-dias').disabled=_morTodos;
+  rMor();
+}
 function rMor(){
   var lim=parseInt(vl('mor-dias'))||7;
   var act=P.filter(function(p){return p.est!=='renovado'&&saldo(p)>0;});
   var mor=act.map(function(p){return {p:p,d:diasSinAbonar(p)};})
-             .filter(function(x){return x.d===null||x.d>=lim;})
+             .filter(function(x){return _morTodos||x.d===null||x.d>=lim;})
              .sort(function(a,b){return (b.d===null?99999:b.d)-(a.d===null?99999:a.d);});
   var deben=mor.reduce(function(s,x){return s+saldo(x.p);},0);
   var sinTel=mor.filter(function(x){return !telWA(x.p.tel);}).length;
-  ge('MOR-RES').innerHTML='<div class="mor-tot"><div><div class="l">'+mor.length+' de '+act.length+' clientes en mora</div>'+
+  var titulo=_morTodos
+    ? mor.length+' clientes con saldo pendiente'
+    : mor.length+' de '+act.length+' clientes en mora';
+  ge('MOR-RES').innerHTML='<div class="mor-tot'+(_morTodos?' todos':'')+'"><div><div class="l">'+titulo+'</div>'+
     '<div class="v">'+fmt(deben)+'</div>'+
     (sinTel?'<div class="n">⚠️ '+sinTel+' sin teléfono: toque 📵 para agregarlo</div>':'<div class="n">Todos tienen teléfono</div>')+
-    '</div><div style="font-size:28px;opacity:.25">⏰</div></div>';
+    '</div><div style="font-size:28px;opacity:.25">'+(_morTodos?'📋':'⏰')+'</div></div>';
   var ct=ge('MOR-LISTA');
-  if(!mor.length){ct.innerHTML='<div class="card"><div class="em">Ningún cliente pasa de '+lim+' días sin abonar</div></div>';return;}
+  if(!mor.length){ct.innerHTML='<div class="card"><div class="em">'+(_morTodos?'Ningún cliente tiene saldo pendiente':'Ningún cliente pasa de '+lim+' días sin abonar')+'</div></div>';return;}
   ct.innerHTML=mor.map(function(x){
     var p=x.p,s=saldo(p),tiene=telWA(p.tel),av=_morAvisados[p.id];
-    var txt=x.d===null?'Nunca ha abonado':('Hace <b>'+x.d+'</b> días sin abonar');
-    var col=x.d===null||x.d>30?'#EF4444':(x.d>15?'#F59E0B':'#64748B');
-    return '<div class="mor-f'+(av?' av':'')+'">'+
+    var enMora=(x.d===null||x.d>=lim);
+    var txt=x.d===null?'Nunca ha abonado':(x.d===0?'Abonó hoy':'Hace <b>'+x.d+'</b> día'+(x.d===1?'':'s')+' sin abonar');
+    var col=enMora?(x.d===null||x.d>30?'#EF4444':(x.d>15?'#F59E0B':'#B45309')):'#10B981';
+    return '<div class="mor-f'+(av?' av':'')+(enMora?'':' ok')+'">'+
       '<div class="mor-nom">'+p.nom+'</div>'+
       '<div class="mor-d" style="color:'+col+'">'+txt+'</div>'+
       '<div class="mor-s">Saldo: <b style="color:#EF4444">'+fmt(s)+'</b>'+
