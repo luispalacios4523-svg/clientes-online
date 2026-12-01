@@ -215,6 +215,10 @@ tr.rw{cursor:pointer;}.rw:hover{background:#EFF6FF;}tr.rw.sel{background:#EFF6FF
 .em-env{font-size:13px;font-weight:700;color:#059669;padding:6px 0;}
 .em-todos{background:#25D366;color:#fff;border:none;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;padding:17px 12px;font-family:Arial,sans-serif;width:100%;margin-top:14px;line-height:1.3;}
 .em-sep{font-size:11px;color:#94A3B8;text-align:center;margin-top:7px;font-style:italic;}
+.em-todos.im{background:#F0FDF4;color:#059669;border:2px solid #A7F3D0;font-size:14px;padding:13px 12px;margin-top:8px;}
+.em-env2{display:flex;gap:7px;margin-top:4px;}
+.em-env2 .em-wa{flex:1;margin-top:0;}
+.em-wa.im{background:#F0FDF4;color:#059669;border:2px solid #A7F3D0;}
 .em-falta{background:#FFFBEB;border:1.5px solid #F59E0B;color:#92400E;border-radius:10px;padding:9px;font-size:13px;font-weight:700;margin-top:12px;}
 .em-fila.pend{background:#FFFBEB;border-color:#F59E0B;box-shadow:0 0 0 3px rgba(245,158,11,.2);}
 .em-pend{font-size:14px;color:#92400E;font-weight:700;margin-bottom:8px;}
@@ -881,6 +885,28 @@ function compartirCanvas(c,nombre,titulo,auto,alEnviar){
   },'image/png');
   return true;
 }
+// Todas las cuentas en un solo mensaje, al chat directo del cliente
+function emEnviarTodosChat(){
+  var items=[];
+  _emCands.forEach(function(c){
+    if(_emHechos[c.p.id])items.push({p:c.p,monto:_emHechos[c.p.id]});
+  });
+  if(!items.length)return;
+  var base=items[0].p;
+  if(!telWA(base.tel))return guardarTel(base.id,function(){emEnviarTodosChat();});
+  var t='Hola '+base.nom.split(' ')[0]+', registramos sus abonos de hoy:\n';
+  var totAb=0,totSal=0;
+  items.forEach(function(it,i){
+    var s=saldo(it.p);totAb+=it.monto;totSal+=s;
+    t+='\n'+(i+1)+') '+it.p.nom+'\n   Abono: '+fmt(it.monto)+'\n   Saldo: '+(s>0?fmt(s):'CANCELADO');
+    if(it.p.cuo>0)t+='\n   Cuotas: '+fmtCuo(cuotasPagadas(it.p))+'/'+it.p.cuo;
+    t+='\n';
+  });
+  t+='\nTotal abonado: '+fmt(totAb)+'\nSaldo total: '+fmt(totSal)+'\n\nGracias.';
+  window.open('https://wa.me/'+telWA(base.tel)+'?text='+encodeURIComponent(t),'_blank');
+  items.forEach(function(it){_emEnviados[it.p.id]=1;});
+  emPintar(_emMonto,_emTexto);
+}
 // Manda un solo comprobante con todas las cuentas abonadas
 function emEnviarTodos(){
   var items=[];
@@ -1140,6 +1166,7 @@ function rPre(){
       '<div class="fm-val">'+fmt(totPagar)+'</div>'+
       '<div class="fm-sal" style="color:'+saldoColor+';font-weight:800">'+fmt(s)+'</div>'+
       '<div class="fm-btns">'+
+        '<button class="fm-wa" onclick="'+(telWA(p.tel)?'abrirWA('+p.id+',0)':'pedirTel('+p.id+',0)')+'" title="'+(telWA(p.tel)?'Enviar el saldo al chat del cliente':'Agregar número y enviar')+'">'+(telWA(p.tel)?'💬':'📵')+'</button>'+
         '<button class="fm-wa" onclick="compartirComprobante('+p.id+',0)" title="Enviar comprobante en imagen">🧾</button>'+
         (isAdmin()?'<button class="BD fm-del" data-id="'+p.id+'" title="Eliminar">✕</button>':'')+
         // Solo aparece cuando de verdad se puede renovar (saldo en cero)
@@ -1848,6 +1875,15 @@ function ovError(msg,texto){
 // cada una con su propio monto, sin repetir el comando de voz.
 var _emCands=[],_emHechos={},_emEnviados={},_emPend=null,_emMonto=0,_emTexto='';
 // Cada cuenta abonada manda su propio comprobante desde esta misma pantalla
+// Al chat directo del cliente, sin elegir contacto (va como texto)
+function emEnviarChat(id){
+  var p=P.find(function(x){return x.id===id;});
+  if(!p)return;
+  if(!telWA(p.tel))return guardarTel(id,function(){emEnviarChat(id);});
+  abrirWA(id,_emHechos[id]||0);
+  _emEnviados[id]=1;
+  emPintar(_emMonto,_emTexto);
+}
 function emEnviarComp(id){
   compartirComprobante(id,_emHechos[id]||0,false,function(){
     _emEnviados[id]=1;
@@ -1946,7 +1982,10 @@ function emPintar(monto,texto){
         ? '<div class="em-ok">✓ Abonado '+fmt(hecho)+'</div>'+
           (_emEnviados[c.p.id]
             ? '<div class="em-env">✓ Comprobante enviado</div>'
-            : '<button class="em-wa" onclick="emEnviarComp('+c.p.id+')">🧾 Enviar comprobante</button>')
+            : '<div class="em-env2">'+
+                '<button class="em-wa" onclick="emEnviarChat('+c.p.id+')">💬 Al chat</button>'+
+                '<button class="em-wa im" onclick="emEnviarComp('+c.p.id+')">🧾 Imagen</button>'+
+              '</div>')
         : (pend
           ? '<div class="em-pend">Va a abonar <b>'+fmt(_emPend.monto)+'</b>'+(HF?' — diga <b>"SÍ"</b>':'')+'</div>'+
             '<div class="em-acc"><input type="number" class="em-inp" id="EM-'+c.p.id+'" value="'+_emPend.monto+'" min="1"><button class="em-btn grande" onclick="emAbonar('+c.p.id+')">✓ SÍ</button></div>'
@@ -1957,8 +1996,9 @@ function emPintar(monto,texto){
   var ne=0;for(var k2 in _emEnviados)ne++;
   // Varias cuentas abonadas y ninguna enviada: un solo comprobante para todas
   if(n>1&&ne===0){
-    h+='<button class="em-todos" onclick="emEnviarTodos()">🧾 Enviar UN comprobante con las '+n+' cuentas</button>'+
-       '<div class="em-sep">o uno por cuenta en cada fila</div>';
+    h+='<button class="em-todos" onclick="emEnviarTodosChat()">💬 Enviar las '+n+' cuentas al chat del cliente</button>'+
+       '<button class="em-todos im" onclick="emEnviarTodos()">🧾 Mandarlas como imagen (eligiendo el chat)</button>'+
+       '<div class="em-sep">o una por una en cada fila</div>';
   }
   if(n&&ne<n&&!(n>1&&ne===0))h+='<div class="em-falta">Faltan '+(n-ne)+' comprobante'+((n-ne)>1?'s':'')+' por enviar</div>';
   h+='<div class="vz-btns" style="margin-top:14px">'+
@@ -2174,7 +2214,8 @@ function ovEnviarComprobante(id,monto){
       '<div class="v" style="color:'+(s>0?'#EF4444':'#10B981')+'">'+fmt(s)+'</div></div></div>'+
     '<div id="VZ-ENV-EST" style="font-size:13px;color:#64748B;margin-bottom:12px">Abriendo WhatsApp…</div>'+
     '<div class="vz-btns">'+
-      '<button class="vz-si" style="background:#25D366" onclick="compartirComprobante('+id+','+monto+')">🧾 ENVIAR COMPROBANTE</button>'+
+      '<button class="vz-si" style="background:#25D366" onclick="'+(telWA(p.tel)?'abrirWA('+id+','+monto+')':'pedirTel('+id+','+monto+')')+'">💬 ENVIAR AL CHAT DE '+p.nom.split(' ')[0].toUpperCase()+'</button>'+
+      '<button class="vz-rep" style="grid-column:span 2;background:#F0FDF4;color:#059669;border-color:#A7F3D0" onclick="compartirComprobante('+id+','+monto+')">🧾 Mandar como imagen (eligiendo el chat)</button>'+
       '<button class="vz-rep" onclick="iniciarVoz()">🎤 Siguiente</button>'+
       '<button class="vz-no" onclick="ovCerrar()">✕ Cerrar</button>'+
     '</div>');
